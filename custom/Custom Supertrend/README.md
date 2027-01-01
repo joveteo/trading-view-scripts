@@ -11,6 +11,8 @@ Combined SuperTrend and Weinstein stage-analysis overlay. SuperTrend supplies AT
 - Buy and sell labels when the SuperTrend direction flips.
 - Optional labels and alerts when the Weinstein stage changes.
 
+Buy and Sell can appear and vanish while a bar is open. Set their alerts to **Once Per Bar Close**.
+
 The SuperTrend and Weinstein calculations remain independent: buy and sell labels mark SuperTrend flips and are not filtered by the current Weinstein stage.
 
 ## Weinstein stages
@@ -20,7 +22,7 @@ The SuperTrend and Weinstein calculations remain independent: buy and sell label
 - Stage 3 (orange): distribution after Stage 2 and before a Stage 4 breakdown.
 - Stage 4 (red): the candle body is below a falling stage average by more than the configured band.
 
-The classic defaults are a weekly timeframe and 30-week SMA. Use a chart timeframe at or below the selected stage timeframe. The current higher-timeframe stage can change until that candle closes.
+The classic defaults are a weekly timeframe and 30-week SMA. Use a chart timeframe at or below the selected stage timeframe. Each bar shows the stage of the last finished period, so a stage decided at Friday’s close appears from Monday and never changes.
 
 When both candle-colouring options are enabled, the fully drawn Weinstein stage candles appear in front of the native candles and take visual priority over the lighter SuperTrend tint.
 

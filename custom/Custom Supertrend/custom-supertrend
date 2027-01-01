@@ -5,7 +5,7 @@
 // Source https://github.com/joveteo/trading-view-scripts/tree/main/custom/Custom%20Supertrend/custom-supertrend
 // © iLanat8
 //@version=6
-indicator("Custom Supertrend + Weinstein Stages", shorttitle="Supertrend + Stages", overlay=true, behind_chart=false, max_bars_back=5000, max_labels_count=500)
+indicator("Custom Supertrend + Weinstein Stages", shorttitle="Supertrend + Stages", overlay=true, behind_chart=false, max_labels_count=500)
 
 // ── Inputs ──────────────────────────────────────────────────────────────────
 atrPeriod      = input.int(10, "ATR Period", minval=1, group="SuperTrend")
@@ -16,7 +16,7 @@ colorTrendBars = input.bool(true, "Colour Bars by SuperTrend", group="SuperTrend
      tooltip="Colours the native chart candles by SuperTrend direction. Weinstein stage candles take visual priority when both options are enabled.")
 
 stageTimeframe = input.timeframe("W", "Stage Timeframe", group="Weinstein Moving Average",
-     tooltip="Weinstein analysis is calculated on this timeframe and mapped onto the chart. Weekly is the classic setting.")
+     tooltip="Weinstein analysis is calculated on this timeframe. The chart shows the stage of the last finished period. Weekly is the classic setting.")
 stageMaLength  = input.int(30, "MA Length", minval=1, group="Weinstein Moving Average",
      tooltip="Weinstein's original method uses a 30-week SMA.")
 stageMaType    = input.string("SMA", "MA Type", options=["SMA", "EMA", "WMA", "RMA", "VWMA", "HMA"],
@@ -89,8 +89,10 @@ calcWeinstein() =>
     else
         stage := nz(stage[1], 0)
 
-    [ma, stage]
+    [ma[1], stage[1]]
 
+// A finished period only: [1] with lookahead on is TradingView's documented way to avoid using future data.
+// Each stage therefore starts on the first bar after the period that decided it, and never changes afterwards.
 [stageMa, stageId] = request.security(syminfo.tickerid, stageTimeframe, calcWeinstein(),
      gaps=barmerge.gaps_off, lookahead=barmerge.lookahead_on)
 

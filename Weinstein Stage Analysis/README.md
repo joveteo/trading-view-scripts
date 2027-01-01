@@ -13,7 +13,9 @@ This script is an interpretation of Weinstein’s method, adapted from the [Tren
 
 TradingView’s `barcolor()` cannot change wicks or borders, so the script draws stage candles in front of the chart symbol. If the original green or red edges still show, hide the symbol’s Body, Wicks, and Border under Chart settings → Symbol → Style.
 
-Use a chart timeframe at or below the stage timeframe. Bars that share a higher-timeframe period share that period’s completed stage. The current higher-timeframe bar can change until it closes.
+Use a chart timeframe at or below the stage timeframe. Each bar shows the stage of the last **finished** higher-timeframe period: with weekly stages, a stage decided at Friday’s close appears from Monday. It never changes afterwards, so history shows only what was known at the time, and the stage alerts cannot disappear again.
+
+Until January 2027 the script painted past bars with the result of their own, unfinished period. Stage changes then looked up to a week earlier than anyone could have seen them.
 
 ## Inputs
 
@@ -26,6 +28,7 @@ Use a chart timeframe at or below the stage timeframe. Bars that share a higher-
 | Stage 1–4 Colours | light green / green / orange / red | Candle colours for each stage |
 | Colour Bars | true | Paint body, border, and wick by stage |
 | Show MA | true | Plot the higher-timeframe moving average |
+| MA Color / MA Width | white / 2 | Look of that line |
 | Show Stage Labels | false | Label bars where the stage changes |
 
 ## Citations

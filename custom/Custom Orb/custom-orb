@@ -16,16 +16,19 @@ crTog = input.bool(false, title = "Use Custom Range", inline = "Custom", group =
 crSesh = input.session("0930-1030", title = "Custom Session", inline = "Custom", group = "Opening Range Period", tooltip = "Define custom trading session (format: HHMM-HHMM). Example: 0930-1030 for 9:30 AM to 10:30 AM.")
 tz = input.string("America/New_York", title = "Timezone", group = "Opening Range Period", inline = "Custom", tooltip = "IANA timezone used for opening range, market hours, and cutoff calculations. Example: America/New_York. IANA zones adjust automatically for daylight saving time.")
 mktSesh = input.session("0930-1600", title = "Market Hours", group = "Opening Range Period", tooltip = "Defines the scoring session. Breakouts and the final close are restricted to these hours.")
-orWidthThresholdPct = input.float(0.2, minval = 0.0, step = 0.05, title = "Opening Range Width Threshold %", group = "Opening Range Period", tooltip = "Minimum opening range width as a percentage of the session open. Days below this threshold are marked untradable and excluded from profit/loss statistics.") * 0.01
-vixUntradableThreshold = input.float(20.0, minval = 0.0, step = 0.5, title = "VIX Untradable Threshold", group = "Opening Range Period", tooltip = "If the daily VIX open is above this value, the day is marked untradable and excluded from profit/loss statistics.")
-widthErrorColor = input.color(color.yellow, title = "Untradable Day Color", group = "Opening Range Period", inline = "Colors1", tooltip = "Untradable Day Color (Yellow): Used when the opening range width is below the configured threshold or when the daily VIX open is above the VIX threshold. These days are excluded from profit/loss statistics.")
+orWidthThresholdPct = input.float(0.45, minval = 0.0, step = 0.05, title = "Opening Range Width Threshold %", group = "Opening Range Period", tooltip = "Minimum opening range width as a percentage of the session open. Days below this threshold are marked untradable and excluded from profit/loss statistics.") * 0.01
+useVixFilter = input.bool(true, title = "Use VIX Filter", group = "Opening Range Period", tooltip = "When enabled, a day is tradable only if the VIX closed below the threshold on its last finished day before the session. That close is known before the open, so it never changes during the day. Turn it off for markets the VIX says nothing about.")
+vixUntradableThreshold = input.float(20.0, minval = 0.0, step = 0.5, title = "VIX Untradable Threshold", group = "Opening Range Period", tooltip = "If the previous VIX close is at or above this value, the day is marked untradable and excluded from profit/loss statistics.")
+vixSymbol = input.symbol("TVC:VIX", title = "VIX Symbol", group = "Opening Range Period", tooltip = "TVC:VIX updates during the day without a paid Cboe feed; CBOE:VIX is then delayed.")
+skipDates = input.text_area("2026-01-28 2026-03-18 2026-04-29 2026-06-17 2026-07-29 2026-09-16 2026-10-28 2026-12-09 2027-01-27 2027-03-17 2027-04-28 2027-06-09 2027-07-28 2027-09-15 2027-10-27 2027-12-08 2026-11-27 2026-12-24 2027-11-26", title = "Dates to Skip (YYYY-MM-DD)", group = "Opening Range Period", tooltip = "Session dates marked untradable. The default list holds the Federal Reserve decision days and the 13:00 early closes of 2026 and 2027. Add new years yourself, and clear the list for other markets.")
+widthErrorColor = input.color(color.yellow, title = "Untradable Day Color", group = "Opening Range Period", inline = "Colors1", tooltip = "Untradable Day Color (Yellow): Used when the opening range width is below the configured threshold, the previous VIX close is at or above its threshold, or the date is on the skip list. These days are excluded from profit/loss statistics.")
 profitColor = input.color(color.green, title = "Profit Color", group = "Opening Range Period", inline = "Colors1", tooltip = "Profit (Green): A breakout occurred and the market-hours close did not cross the opposite opening-range boundary.")
 lossColor = input.color(color.red, title = "Loss Color", group = "Opening Range Period", inline = "Colors2", tooltip = "Loss (Red): Failed breakout days where price breaks out of the opening range but closes in the unprofitable direction. For example: breaks above OR high but closes below OR low, or breaks below OR low but closes above OR high.")
-errorColor = input.color(color.blue, title = "Error Color", group = "Opening Range Period", inline = "Colors2", tooltip = "Error (Blue): No breakout occurred during the trading session. Price remained within the opening range throughout the entire day.")
+errorColor = input.color(color.blue, title = "Error Color", group = "Opening Range Period", inline = "Colors2", tooltip = "Error (Blue): No breakout occurred before the cutoff.")
 
 // Breakout Signals & Style
 sigTog = input.bool(true, title = "Show Breakout Signals", group = "Breakout Signals & Style", tooltip = "Display triangular signals when price breaks above/below the opening range levels.")
-useBias = input.string("No Bias", title = "Signal Bias", options = ["No Bias", "Daily Bias"], group = "Breakout Signals & Style", tooltip = "No Bias: Signals fire immediately on breakout.\nDaily Bias: Considers opening range color (bullish/bearish) - signals may be delayed until first target in opposite direction.") == "No Bias" ? false : true
+useBias = input.string("No Bias", title = "Signal Bias", options = ["No Bias", "Daily Bias"], group = "Breakout Signals & Style", tooltip = "No Bias: Signals fire immediately on breakout.\nDaily Bias: compares the middle of today's opening range with the previous one. A signal against that direction waits until price passes the first target.") == "No Bias" ? false : true
 sigSize = str.lower(input.string("Normal", title = "Signal Size", options = ["Tiny", "Small", "Normal", "Large", "Huge"], group = "Breakout Signals & Style", tooltip = "Size of the breakout signal triangles displayed on the chart."))
 upSigColor = input.color(#089981, title = "Bullish Signal Color", group = "Breakout Signals & Style", inline = "SigColors", tooltip = "Color for upward breakout signals.")
 downSigColor = input.color(#f23645, title = "Bearish Signal Color", group = "Breakout Signals & Style", inline = "SigColors", tooltip = "Color for downward breakout signals.")
@@ -49,11 +52,11 @@ tableLocation = input.string("Top Right", title = "Table Location", options = ["
 tableTextSize = input.string("Small", title = "Table Text Size", options = ["Auto", "Huge", "Large", "Normal", "Small", "Tiny"], group = "Table", tooltip = "Set the table text size. Default Small.")
 
 // Table Column Visibility
-showBacktestColumns = input.bool(true, title = "Show Backtest", group = "Table Columns", tooltip = "Display Sessions, Profit, Loss, Error, Untradable, Points, and one-minute coverage start.")
+showBacktestColumns = input.bool(true, title = "Show Backtest", group = "Table Columns", tooltip = "Display Sessions, Profit, Loss, Error, Untradable, Points, one-minute coverage start, and the newest day's status.")
 
 // Scoring & Cutoff
-cutoffHour = input.int(12, title = "Breakout Cutoff Hour", minval = 0, maxval = 23, group = "Scoring & Cutoff", tooltip = "Hour (24h) after which new breakouts are ignored if none occurred yet. Uses the timezone from Opening Range Period.")
-cutoffMinute = input.int(0, title = "Breakout Cutoff Minute", minval = 0, maxval = 59, group = "Scoring & Cutoff", tooltip = "Minute component of the breakout cutoff time.")
+cutoffHour = input.int(11, title = "Breakout Cutoff Hour", minval = 0, maxval = 23, group = "Scoring & Cutoff", tooltip = "One-minute bars that start at or after the cutoff no longer count as a first breakout. With 11:59 the last bar is 11:58, which closes at 11:59. Uses the timezone from Opening Range Period.")
+cutoffMinute = input.int(59, title = "Breakout Cutoff Minute", minval = 0, maxval = 59, group = "Scoring & Cutoff", tooltip = "Minute component of the breakout cutoff time.")
 profitPoints = input.int(100, title = "Profit Points", minval = 1, group = "Scoring & Cutoff", tooltip = "Points awarded for a profitable breakout day.")
 lossPointsPerDollar = input.int(100, title = "Loss Points Per $1", minval = 1, group = "Scoring & Cutoff", tooltip = "Points deducted for each started $1 beyond the opposite opening-range boundary.")
 maxLossPoints = input.int(1500, title = "Maximum Loss Points", minval = 1, group = "Scoring & Cutoff", tooltip = "Maximum points deducted for one session. Default: 1500 points at $15 or more outside.")
@@ -119,8 +122,8 @@ type target
     line ln
     label lab
 
-// Determine whether a breakout day is profitable using the script's existing rules.
-breakout_is_profit(bool _broke_high, bool _broke_low, bool _first_high, bool _first_low, float _close, float _orh, float _orl) =>
+// Determine whether a breakout day is profitable. After breakouts on both sides, the first decides.
+breakout_is_profit(bool _broke_high, bool _broke_low, bool _first_low, float _close, float _orh, float _orl) =>
     bool result = false
     if _broke_high and _broke_low
         result := _first_low ? _close <= _orh : _close >= _orl
@@ -130,7 +133,7 @@ breakout_is_profit(bool _broke_high, bool _broke_low, bool _first_high, bool _fi
         result := _close <= _orh
     result
 
-loss_adverse_distance(bool _broke_high, bool _broke_low, bool _first_high, bool _first_low, float _close, float _orh, float _orl) =>
+loss_adverse_distance(bool _broke_high, bool _broke_low, bool _first_low, float _close, float _orh, float _orl) =>
     float distance = 0.0
     if _broke_high and _broke_low
         distance := _first_low ? _close - _orh : _orl - _close
@@ -140,13 +143,20 @@ loss_adverse_distance(bool _broke_high, bool _broke_low, bool _first_high, bool 
         distance := _close - _orh
     math.max(0.0, distance)
 
-is_session_untradable(float _orh, float _orl, float _open, float _vix_open) =>
-    if na(_orh) or na(_orl) or na(_open) or na(_vix_open)
-        true
+// Why a day is untradable, or "" when it is tradable.
+untradable_reason(float _orh, float _orl, float _open, float _vix, bool _skipped) =>
+    if _skipped
+        "Skipped Date"
+    else if na(_orh) or na(_orl) or na(_open)
+        "No Range"
+    else if _orh == _orl or _orh - _orl < _open * orWidthThresholdPct
+        "Width Error"
+    else if useVixFilter and na(_vix)
+        "VIX Unavailable"
+    else if useVixFilter and _vix >= vixUntradableThreshold
+        "VIX Untradable"
     else
-        float or_range = _orh - _orl
-        float threshold = _open * orWidthThresholdPct
-        or_range < threshold or _vix_open > vixUntradableThreshold
+        ""
 
 loss_points_from_distance(float _distance) =>
     int started_dollars = int(math.ceil(math.max(_distance, syminfo.mintick)))
@@ -159,23 +169,43 @@ type SessionScore
     string status
 
 // Pure outcome calculator — single source of truth for the points system.
-calc_session_score(bool _broke_high, bool _broke_low, bool _first_high, bool _first_low, float _close, float _orh, float _orl, float _open, float _vix_open, bool _cutoff_locked) =>
+calc_session_score(bool _broke_high, bool _broke_low, bool _first_low, float _close, float _orh, float _orl, string _untradable, bool _cutoff_locked) =>
     SessionScore score = SessionScore.new(4, 0, "Error Day")
-    if na(_orh) or na(_orl) or _orh == _orl or na(_open) or is_session_untradable(_orh, _orl, _open, _vix_open)
-        float or_range = na(_orh) or na(_orl) ? na : _orh - _orl
-        bool width_fail = na(_open) or na(or_range) ? true : or_range < _open * orWidthThresholdPct
-        string untradable_status = width_fail ? "Width Error" : na(_vix_open) ? "VIX Unavailable" : "VIX Untradable"
-        score := SessionScore.new(1, 0, untradable_status)
+    if _untradable != ""
+        score := SessionScore.new(1, 0, _untradable)
     else if _broke_high or _broke_low
-        bool is_profit = breakout_is_profit(_broke_high, _broke_low, _first_high, _first_low, _close, _orh, _orl)
+        bool is_profit = breakout_is_profit(_broke_high, _broke_low, _first_low, _close, _orh, _orl)
         if is_profit
             score := SessionScore.new(2, profitPoints, "Profit Day")
         else
-            float loss_distance = loss_adverse_distance(_broke_high, _broke_low, _first_high, _first_low, _close, _orh, _orl)
+            float loss_distance = loss_adverse_distance(_broke_high, _broke_low, _first_low, _close, _orh, _orl)
             score := SessionScore.new(3, loss_points_from_distance(loss_distance), "Loss Day")
     else
         score := SessionScore.new(4, 0, _cutoff_locked ? "Cutoff Day (No Breakout)" : "Error Day")
     score
+
+// Finished sessions only. A function may change the fields of an object, but not a global variable.
+type SessionCounts
+    int sessions = 0
+    int untradable = 0
+    int profit = 0
+    int loss = 0
+    int error = 0
+    int points = 0
+    string last_status = ""
+
+count_session(SessionCounts _counts, SessionScore _score) =>
+    _counts.sessions += 1
+    _counts.points += _score.points
+    _counts.last_status := _score.status
+    if _score.category == 1
+        _counts.untradable += 1
+    else if _score.category == 2
+        _counts.profit += 1
+    else if _score.category == 3
+        _counts.loss += 1
+    else
+        _counts.error += 1
 
 points_label_text(int _points) =>
     (_points > 0 ? "+" : "") + str.tostring(_points) + " pts"
@@ -239,31 +269,35 @@ bool down_signal = false
 bool up_signal = false
 
 // Enhanced statistics tracking
-var int days_counted = 0
-var int width_error_days = 0
-var int profit_days = 0
-var int loss_days = 0
-var int error_days = 0
-var int total_points = 0
+var SessionCounts counts = SessionCounts.new()
 var bool daily_broke_high = false
 var bool daily_broke_low = false
 var bool first_breakout_high = false  // Tracks if first breakout was high
 var bool first_breakout_low = false   // Tracks if first breakout was low
 var bool breakout_cutoff_locked = false  // Prevents late breakouts after cutoff
 var float session_open_price = na
-var float session_vix_open = na
+var float session_vix = na       // The VIX close of its last day that finished before the session
+var bool session_skipped = false
 var table stats_table = na
 var bool is_tradable_day = false
 var label day_outcome_label = na
 
 // CORE CALCULATIONS
 
-float vix_close = request.security("CBOE:VIX", timeframe.period, close, lookahead = barmerge.lookahead_off)
-[vix_daily_time, vix_open_daily] = request.security("CBOE:VIX", "D", [time, open], gaps = barmerge.gaps_off, lookahead = barmerge.lookahead_on)
+float vix_close = request.security(vixSymbol, timeframe.period, close, lookahead = barmerge.lookahead_off)
+// Two daily bars, each with the time it ended. With lookahead on, the newest may still be open, so vix_before() checks
+// the end time and never uses a close that was not known yet.
+[vix_day_end, vix_day_close, vix_prev_end, vix_prev_close] = request.security(vixSymbol, "D", [time_close, close, time_close[1], close[1]], gaps = barmerge.gaps_off, lookahead = barmerge.lookahead_on)
+
+vix_before(int _time) =>
+    vix_day_end <= _time ? vix_day_close : vix_prev_end <= _time ? vix_prev_close : na
 
 // A single tuple request keeps one-minute processing within TradingView's request and
-// memory limits. All non-professional plans currently expose at most 100,000 intrabars.
-string intrabar_ticker = ticker.modify(syminfo.tickerid, session.extended)
+// memory limits. All non-professional plans currently expose at most 100,000 intrabars:
+// about 256 US stock days of regular hours, or 104 with extended hours. So ask for
+// extended hours only when Market Hours may need them.
+bool us_regular_hours = (syminfo.type == "stock" or syminfo.type == "fund" or syminfo.type == "index" or syminfo.type == "dr") and tz == "America/New_York" and session_start_minutes(mktSesh) >= 570 and session_end_minutes(mktSesh) <= 960 and session_start_minutes(mktSesh) < session_end_minutes(mktSesh)
+string intrabar_ticker = ticker.modify(syminfo.tickerid, us_regular_hours ? session.regular : session.extended)
 [ltf_times, ltf_time_closes, ltf_opens, ltf_highs, ltf_lows, ltf_closes, ltf_market_flags, ltf_custom_or_flags] = request.security_lower_tf(intrabar_ticker, "1", [time, time_close, open, high, low, close, not na(time("1", mktSesh, tz)), not na(time("1", crSesh, tz))], calc_bars_count = 100000)
 
 int market_start_minutes = session_start_minutes(mktSesh)
@@ -288,6 +322,15 @@ if crTog and (custom_or_start_elapsed >= market_duration_minutes or custom_or_st
 if cutoff_elapsed_minutes > market_duration_minutes
     runtime.error("Breakout cutoff must fall within Market Hours.")
 
+if cutoff_elapsed_minutes <= (crTog ? custom_or_start_elapsed + custom_or_duration_minutes : or_duration_minutes)
+    runtime.error("Breakout cutoff must be later than the end of the opening range.")
+
+// The same clock time on the next or previous calendar day can be 23 or 25 hours away, so step from noon.
+noon_of_day(int _time, int _days) =>
+    timestamp(tz, year(_time, tz), month(_time, tz), dayofmonth(_time, tz), 12, 0) + _days * 86400000
+
+bool market_is_overnight = market_end_minutes <= market_start_minutes
+
 bool broke_high_this_bar = false
 bool broke_low_this_bar = false
 bool confirmed_bar = barstate.isconfirmed
@@ -297,7 +340,8 @@ if intrabar_count > 0
     for i = 0 to intrabar_count - 1
         int ltf_time = array.get(ltf_times, i)
         int ltf_time_close = array.get(ltf_time_closes, i)
-        if na(ltf_time_close) or ltf_time_close > timenow
+        // All minutes of a confirmed chart bar are final, even if its last update ran a moment early.
+        if na(ltf_time_close) or (ltf_time_close > timenow and not confirmed_bar)
             continue
         float ltf_open = array.get(ltf_opens, i)
         float ltf_high = array.get(ltf_highs, i)
@@ -311,9 +355,7 @@ if intrabar_count > 0
         bool ltf_in_default_or = ltf_in_market and minutes_from_market_open < or_duration_minutes
         bool ltf_in_or = crTog ? ltf_in_custom_or : ltf_in_default_or
         int expected_or_start = crTog ? custom_or_start_minutes : market_start_minutes
-        int ltf_calendar_key = year(ltf_time, tz) * 10000 + month(ltf_time, tz) * 100 + dayofmonth(ltf_time, tz)
-        bool market_is_overnight = market_end_minutes <= market_start_minutes
-        int session_anchor_time = market_is_overnight and minute_of_day < market_end_minutes ? ltf_time - 86400000 : ltf_time
+        int session_anchor_time = noon_of_day(ltf_time, market_is_overnight and minute_of_day < market_end_minutes ? -1 : 0)
         int ltf_session_key = year(session_anchor_time, tz) * 10000 + month(session_anchor_time, tz) * 100 + dayofmonth(session_anchor_time, tz)
 
         // Requiring either the configured start minute or prior out-of-OR coverage
@@ -330,18 +372,8 @@ if intrabar_count > 0
             // Finalized counters contain completed sessions only. The stored final
             // close is always the last confirmed one-minute close in Market Hours.
             if session_eligible and not session_finalized and or_token and not na(session_market_close)
-                SessionScore final_score = calc_session_score(daily_broke_high, daily_broke_low, first_breakout_high, first_breakout_low, session_market_close, orh, orl, session_open_price, session_vix_open, breakout_cutoff_locked)
-                days_counted += 1
-                if final_score.category == 1
-                    width_error_days += 1
-                else if final_score.category == 2
-                    profit_days += 1
-                    total_points += final_score.points
-                else if final_score.category == 3
-                    loss_days += 1
-                    total_points += final_score.points
-                else
-                    error_days += 1
+                SessionScore final_score = calc_session_score(daily_broke_high, daily_broke_low, first_breakout_low, session_market_close, orh, orl, untradable_reason(orh, orl, session_open_price, session_vix, session_skipped), breakout_cutoff_locked)
+                count_session(counts, final_score)
                 if showHist and final_score.points != 0
                     create_points_label(session_market_close_time, session_market_close, final_score.points)
                 session_finalized := true
@@ -385,8 +417,8 @@ if intrabar_count > 0
             first_breakout_low := false
             breakout_cutoff_locked := false
             session_open_price := ltf_open
-            int vix_calendar_key = na(vix_daily_time) ? na : year(vix_daily_time, tz) * 10000 + month(vix_daily_time, tz) * 100 + dayofmonth(vix_daily_time, tz)
-            session_vix_open := not na(vix_open_daily) and vix_calendar_key == ltf_calendar_key and ltf_time >= vix_daily_time ? vix_open_daily : na
+            session_vix := vix_before(ltf_time)
+            session_skipped := str.contains(skipDates, str.format_time(session_anchor_time, "yyyy-MM-dd", tz))
             session_market_close := na
             session_market_close_time := na
             active_session_key := ltf_session_key
@@ -414,7 +446,7 @@ if intrabar_count > 0
             hst := orh + completed_or_width * tPer
             lst := orl - completed_or_width * tPer
             day_dir := na(prev_orm) ? 0 : completed_or_mid > prev_orm ? 1 : completed_or_mid < prev_orm ? -1 : 0
-            is_tradable_day := not is_session_untradable(orh, orl, session_open_price, session_vix_open)
+            is_tradable_day := untradable_reason(orh, orl, session_open_price, session_vix, session_skipped) == ""
 
         // A custom OR can start after market open. The date key prevents those
         // pre-OR bars from overwriting the prior session's stored final close.
@@ -445,18 +477,8 @@ if intrabar_count > 0
                 if not na(day_outcome_label)
                     day_outcome_label.delete()
                     day_outcome_label := na
-                SessionScore close_score = calc_session_score(daily_broke_high, daily_broke_low, first_breakout_high, first_breakout_low, session_market_close, orh, orl, session_open_price, session_vix_open, breakout_cutoff_locked)
-                days_counted += 1
-                if close_score.category == 1
-                    width_error_days += 1
-                else if close_score.category == 2
-                    profit_days += 1
-                    total_points += close_score.points
-                else if close_score.category == 3
-                    loss_days += 1
-                    total_points += close_score.points
-                else
-                    error_days += 1
+                SessionScore close_score = calc_session_score(daily_broke_high, daily_broke_low, first_breakout_low, session_market_close, orh, orl, untradable_reason(orh, orl, session_open_price, session_vix, session_skipped), breakout_cutoff_locked)
+                count_session(counts, close_score)
                 if showHist and close_score.points != 0
                     create_points_label(session_market_close_time, session_market_close, close_score.points)
                 session_finalized := true
@@ -467,7 +489,8 @@ if intrabar_count > 0
         last_ltf_time := ltf_time
 
 or_sesh := ltf_prev_in_or
-bool in_market_hours = ltf_prev_in_market
+// Without after-hours minutes the last one seen stays "in market", so ask the chart bar too.
+bool in_market_hours = ltf_prev_in_market and not na(time(timeframe.period, mktSesh, tz))
 
 // Opening-range metrics and target sources use exact one-minute OR values.
 float orm = math.avg(orh, orl)
@@ -493,18 +516,16 @@ if not or_sesh and or_token
 if not or_sesh and or_token
     if not na(session_open_price) and not na(orh) and not na(orl) and not na(h_ln.ln) and not na(l_ln.ln)
         color session_fill_color = color(na)
-        if is_session_untradable(orh, orl, session_open_price, session_vix_open)
+        if untradable_reason(orh, orl, session_open_price, session_vix, session_skipped) != ""
             session_fill_color := color.new(widthErrorColor, 85)
         else if is_tradable_day
             if daily_broke_high or daily_broke_low
                 float outcome_close = na(session_market_close) ? close : session_market_close
-                bool is_profit = breakout_is_profit(daily_broke_high, daily_broke_low, first_breakout_high, first_breakout_low, outcome_close, orh, orl)
+                bool is_profit = breakout_is_profit(daily_broke_high, daily_broke_low, first_breakout_low, outcome_close, orh, orl)
                 session_fill_color := color.new(is_profit ? profitColor : lossColor, 85)
-            else if breakout_cutoff_locked
-                session_fill_color := color.new(widthErrorColor, 85)
             else
                 session_fill_color := color.new(errorColor, 85)
-        
+
         if not na(session_fill_color) and session_fill_color != last_fill_color
             if not na(or_status_fill)
                 linefill.delete(or_status_fill)
@@ -513,9 +534,9 @@ if not or_sesh and or_token
 
 // TARGET CALCULATIONS
 
-if h_src > hst
+if in_market_hours and h_src > hst
     hst := h_src
-if l_src < lst
+if in_market_hours and l_src < lst
     lst := l_src
 
 bool valid_orw = or_token and orw > 0 and tPer > 0
@@ -533,7 +554,7 @@ bool xdown2 = ta.crossunder(close, orl - orw * tPer)
 bool xup = ta.crossover(close, orh)
 bool xup2 = ta.crossover(close, orh + orw * tPer)
 
-if not breakout_cutoff_locked and is_tradable_day
+if not breakout_cutoff_locked and is_tradable_day and in_market_hours
     if not useBias
         if broke_high_this_bar
             up_signal := true
@@ -568,17 +589,18 @@ alertcondition(alert_broke_high or alert_broke_low, title = "Any ORB Breakout", 
 // DISPLAY & VISUALIZATION
 
 // Market close countdown and VIX snapshot
-int mc_minutes_total = session_end_minutes(mktSesh)
-int mc_hour = na(mc_minutes_total) ? na : int(mc_minutes_total / 60)
-int mc_minute = na(mc_minutes_total) ? na : mc_minutes_total % 60
 int countdown_reference_time = na(last_ltf_time) ? time : last_ltf_time
-int market_close_ts = not na(mc_hour) and not na(mc_minute) ? timestamp(tz, year(countdown_reference_time, tz), month(countdown_reference_time, tz), dayofmonth(countdown_reference_time, tz), mc_hour, mc_minute) : na
+int countdown_minute = hour(countdown_reference_time, tz) * 60 + minute(countdown_reference_time, tz)
+// An overnight session that has started closes on the next calendar day.
+int market_close_day = noon_of_day(countdown_reference_time, market_is_overnight and countdown_minute >= market_end_minutes ? 1 : 0)
+int market_close_ts = timestamp(tz, year(market_close_day, tz), month(market_close_day, tz), dayofmonth(market_close_day, tz), int(market_end_minutes / 60), market_end_minutes % 60)
 float ms_to_close = not na(market_close_ts) ? (market_close_ts - timenow) : na
 int mins_to_close = not na(ms_to_close) ? int(math.max(0, math.floor(ms_to_close / 60000))) : na
 string market_close_countdown = not na(mins_to_close) and mins_to_close > 0 ? fmt_hhmm(mins_to_close) : "Closed"
 
 string vix_display = na(vix_close) ? "N/A" : str.tostring(vix_close, "#.##")
-color vix_bg = na(session_vix_open) ? color.new(widthErrorColor, 70) : (session_vix_open > vixUntradableThreshold ? color.new(widthErrorColor, 70) : color.new(color.green, 70))
+// The cell shows the VIX now; its colour shows the filter, which uses the previous close.
+color vix_bg = not useVixFilter ? color.rgb(30,34,45) : na(session_vix) or session_vix >= vixUntradableThreshold ? color.new(widthErrorColor, 70) : color.new(color.green, 70)
 
 float or_width_pct = not na(session_open_price) and not na(orh) and not na(orl) ? math.abs(orh - orl) / session_open_price * 100 : na
 color width_bg = na(or_width_pct) ? color.rgb(30,34,45) : (or_width_pct >= (orWidthThresholdPct * 100) ? color.new(color.green, 70) : color.new(widthErrorColor, 70))
@@ -588,7 +610,7 @@ bool active_outcome_ready = not is_tradable_day or daily_broke_high or daily_bro
 bool has_active_score = session_eligible and not session_finalized and or_token and not or_sesh and not na(session_market_close) and active_outcome_ready
 SessionScore active_score = SessionScore.new(0, 0, "Pending")
 if has_active_score
-    active_score := calc_session_score(daily_broke_high, daily_broke_low, first_breakout_high, first_breakout_low, session_market_close, orh, orl, session_open_price, session_vix_open, breakout_cutoff_locked)
+    active_score := calc_session_score(daily_broke_high, daily_broke_low, first_breakout_low, session_market_close, orh, orl, untradable_reason(orh, orl, session_open_price, session_vix, session_skipped), breakout_cutoff_locked)
 
 if barstate.islast
     if not na(day_outcome_label)
@@ -603,16 +625,18 @@ if barstate.islast and showTable
     if not na(stats_table)
         table.delete(stats_table)
 
-    int display_sessions = days_counted + (has_active_score ? 1 : 0)
-    int display_profit_days = profit_days + (has_active_score and active_score.category == 2 ? 1 : 0)
-    int display_loss_days = loss_days + (has_active_score and active_score.category == 3 ? 1 : 0)
-    int display_error_days = error_days + (has_active_score and active_score.category == 4 ? 1 : 0)
-    int display_untradable_days = width_error_days + (has_active_score and active_score.category == 1 ? 1 : 0)
-    int display_total_points = total_points + (has_active_score ? active_score.points : 0)
+    int display_sessions = counts.sessions + (has_active_score ? 1 : 0)
+    int display_profit_days = counts.profit + (has_active_score and active_score.category == 2 ? 1 : 0)
+    int display_loss_days = counts.loss + (has_active_score and active_score.category == 3 ? 1 : 0)
+    int display_error_days = counts.error + (has_active_score and active_score.category == 4 ? 1 : 0)
+    int display_untradable_days = counts.untradable + (has_active_score and active_score.category == 1 ? 1 : 0)
+    int display_total_points = counts.points + (has_active_score ? active_score.points : 0)
     int tradable_days = display_profit_days + display_loss_days + display_error_days
     float profit_rate = tradable_days > 0 ? math.round((display_profit_days / tradable_days) * 100, 2) : 0.0
     float loss_rate = tradable_days > 0 ? math.round((display_loss_days / tradable_days) * 100, 2) : 0.0
     float error_rate = tradable_days > 0 ? math.round((display_error_days / tradable_days) * 100, 2) : 0.0
+
+    string day_status = or_sesh ? "Opening Range" : has_active_score ? active_score.status : session_finalized ? counts.last_status : or_token ? "No Breakout Yet" : "N/A"
 
     var table_pos = position.top_right
     if tableLocation == "Bottom Right"
@@ -631,7 +655,7 @@ if barstate.islast and showTable
 
     int num_cols = 0
     if showBacktestColumns
-        num_cols += 7
+        num_cols += 8
     if showWidthPctColumn
         num_cols += 1
     if showMarketCloseColumn
@@ -677,6 +701,10 @@ if barstate.islast and showTable
             table.cell(stats_table, col_idx, 1, coverage_text, text_color = color.white, text_size = mappedSize, bgcolor = color.rgb(30,34,45))
             col_idx += 1
 
+            table.cell(stats_table, col_idx, 0, "Last Day", text_color = color.white, text_size = mappedSize, bgcolor = color.rgb(30,34,45))
+            table.cell(stats_table, col_idx, 1, day_status, text_color = color.white, text_size = mappedSize, bgcolor = color.rgb(30,34,45))
+            col_idx += 1
+
         if showWidthPctColumn
             string width_text = na(or_width_pct) ? "N/A" : str.tostring(or_width_pct, "#.###") + "%"
             table.cell(stats_table, col_idx, 0, "Width %", text_color = color.white, text_size = mappedSize, bgcolor = color.rgb(30,34,45))
@@ -709,30 +737,30 @@ plot(alertable_orl, "Opening Range Low (ORL)", color=orColor, linewidth=1, displ
 // Target Generation - only show targets when price closes outside opening range
 if not or_sesh and or_token
     // Check if price has closed above OR high (show upward targets)
-    bool show_up_targets = close > orh
-    // Check if price has closed below OR low (show downward targets)  
-    bool show_down_targets = close < orl
-    
+    bool show_up_targets = close > orh and in_market_hours
+    // Check if price has closed below OR low (show downward targets)
+    bool show_down_targets = close < orl and in_market_hours
+
     if up_count < up_max and tTog and show_up_targets
-        for i = (up_count + 1) to up_max 
+        for i = (up_count + 1) to up_max
             up_targs.push(target.new(
-              line.new(bar_index - 1, (orh + orw * tPer * i), bar_index, (orh + (orw * tPer * i)), 
+              line.new(bar_index - 1, (orh + orw * tPer * i), bar_index, (orh + (orw * tPer * i)),
                       color = green, style = linestyle(tStyle)),
-              label.new(bar_index, (orh + orw * tPer * i), text = str.tostring(i), 
-                       tooltip = str.tostring(orh + orw * tPer * i, format.mintick), 
-                       style = label.style_label_left, color = invis, 
+              label.new(bar_index, (orh + orw * tPer * i), text = str.tostring(i),
+                       tooltip = str.tostring(orh + orw * tPer * i, format.mintick),
+                       style = label.style_label_left, color = invis,
                        textcolor = color.new(green, 0), size = txtSize)))
             if i == up_max
                 up_count := up_max
-                
+
     if down_count < down_max and tTog and show_down_targets
         for i = (down_count + 1) to down_max
             down_targs.push(target.new(
-              line.new(bar_index - 1, (orl - orw * tPer * i), bar_index, (orl - (orw * tPer * i)), 
+              line.new(bar_index - 1, (orl - orw * tPer * i), bar_index, (orl - (orw * tPer * i)),
                       color = red, style = linestyle(tStyle)),
-              label.new(bar_index, (orl - orw * tPer * i), text = str.tostring(i), 
-                       tooltip = str.tostring(orl - orw * tPer * i, format.mintick), 
-                       style = label.style_label_left, color = invis, 
+              label.new(bar_index, (orl - orw * tPer * i), text = str.tostring(i),
+                       tooltip = str.tostring(orl - orw * tPer * i, format.mintick),
+                       style = label.style_label_left, color = invis,
                        textcolor = color.new(red, 0), size = txtSize)))
             if i == down_max
                 down_count := down_max
@@ -765,16 +793,16 @@ if tDispType == "Adaptive" and tTog
 // Breakout Signals Display
 if up_signal and sigTog and is_tradable_day
     signals.push(label.new(bar_index, orl,
-      style = label.style_label_center, 
-      text = "\n▲", 
-      color = invis, 
-      textcolor = upSigColor, 
+      style = label.style_label_center,
+      text = "\n▲",
+      color = invis,
+      textcolor = upSigColor,
       size = sigSize))
 
 if down_signal and sigTog and is_tradable_day
     signals.push(label.new(bar_index, orh,
-      style = label.style_label_center, 
+      style = label.style_label_center,
       text = "▼\n",
-      color = invis, 
-      textcolor = downSigColor, 
+      color = invis,
+      textcolor = downSigColor,
       size = sigSize))
