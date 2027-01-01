@@ -8,11 +8,13 @@ Wyckoff told students to think in waves. Weis recast that idea as wave volume in
 
 ## Construction
 
-Waves are built from closes, not highs and lows:
+Waves are built from closes by default, in steps of one brick:
 
-- Stay in the current wave until the close reverses by a chosen amount (points, ticks, or a wave size).
-- On that reversal, close the wave and start a new one in the opposite direction.
-- Wave volume is the sum of bar volume (or true range) from the first bar of the swing through the last.
+- The script remembers the last price that moved a full brick from the one before it.
+- A move of a brick in the same direction continues the wave. A move of a brick against it starts a new one.
+- Wave volume is the sum of bar volume (or true range) from the bar that started the wave.
+
+The reversal is measured from that remembered price, not from the wave’s highest or lowest close, so it can need almost two bricks from the extreme. With a brick of 1, closes of 101.5, 102.4, and 100.6 are still an up-wave. Volume between the extreme and the reversal stays with the old wave.
 
 Later ports encode that rule set as a zigzag plus cumulative volume. Reversal units such as ATR, percent, or a fixed price amount are implementation choices, not a formula published by Weis.
 

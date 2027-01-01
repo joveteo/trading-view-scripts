@@ -11,7 +11,7 @@ indicator("Weinstein Stage Analysis", shorttitle = "Weinstein Stages", overlay =
 // INPUTS
 // =============================================================================
 
-string htf = input.timeframe("W", "Stage Timeframe", group = "Moving Average", tooltip = "Weinstein analysis is calculated on this timeframe and mapped onto the chart. Weekly is the classic setting.")
+string htf = input.timeframe("W", "Stage Timeframe", group = "Moving Average", tooltip = "Weinstein analysis is calculated on this timeframe. The chart shows the stage of the last finished period. Weekly is the classic setting.")
 int maLength = input.int(30, "MA Length", minval = 1, group = "Moving Average", tooltip = "Lookback for the stage moving average. Weinstein's original method uses a 30-week SMA.")
 string maType = input.string("SMA", "MA Type", options = ["SMA", "EMA", "WMA", "RMA", "VWMA", "HMA"], group = "Moving Average", tooltip = "Moving average type used for stage detection.")
 float withinRangePercent = input.float(5.0, "Within Range %", minval = 0.0, maxval = 25.0, step = 0.5, group = "Moving Average", tooltip = "Percentage band around the MA. Stage 2 requires the candle body above MA + this band; Stage 4 requires the body below MA − this band.")
@@ -70,8 +70,10 @@ calcWeinstein() =>
     else
         stage := nz(stage[1], 0)
 
-    [ma, stage]
+    [ma[1], stage[1]]
 
+// A finished period only: [1] with lookahead on is TradingView's documented way to avoid using future data.
+// Each stage therefore starts on the first bar after the period that decided it, and never changes afterwards.
 [stageMa, stageId] = request.security(syminfo.tickerid, htf, calcWeinstein(), gaps = barmerge.gaps_off, lookahead = barmerge.lookahead_on)
 
 color stageColor = switch stageId

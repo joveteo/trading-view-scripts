@@ -97,10 +97,10 @@ plot(math.max(-5.0, math.min(50.0, buy2)), title = "Buy Medium (66d)", color = c
 plot(math.max(-5.0, math.min(50.0, buy3)), title = "Buy Long (132d)", color = color.new(color.green, 0), linewidth = 1)
 
 // Weis columns occupy 100 to 200, with their zero line at 150.
-plot(150.0 + scaledWeis, style = plot.style_columns, color = directionIsUp ? color.new(color.green, 0) : color.new(color.red, 0), linewidth = 3, histbase = 150, title = "Weis Wave Volume")
+plot(150.0 + scaledWeis, style = plot.style_columns, color = directionIsUp ? color.new(color.green, 0) : color.new(color.red, 0), linewidth = 3, histbase = 150, title = "Weis Wave Volume", display = display.pane)
 
 // VIX occupies 50 to 100 and is clipped at the upper boundary.
-plot(scaledVix, title = "TVC:VIX", color = color.orange, linewidth = 1)
+plot(scaledVix, title = "TVC:VIX", color = color.orange, linewidth = 1, display = display.pane)
 
 // Higher lookbacks take precedence and produce brighter green shading.
 bg_color = buy3 < 0 ? color.new(color.green, 65) :
@@ -110,4 +110,7 @@ bg_color = buy3 < 0 ? color.new(color.green, 65) :
 bgcolor(bg_color, title = "Buy Signal Background")
 bgcolor(vix > 20 ? color.new(color.yellow, 80) : na, title = "VIX Above 20 Background")
 
+// The lines above are moved to fit their bands. These are the real values.
+plot(vix, "VIX (real)", color = color.orange, display = display.data_window + display.status_line)
+plot(signedWeis, "Weis Wave Volume (real)", color = directionIsUp ? color.green : color.red, format = format.volume, display = display.data_window + display.status_line)
 plot(effectiveDivisor, "Weis Display Divisor", display = display.data_window + display.status_line)

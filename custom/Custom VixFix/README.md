@@ -16,6 +16,8 @@ The pane uses fixed display bands:
 - VIX: 50 to 100
 - Weis: 100 to 200, with zero at 150
 
+The status line and Data Window show the real VIX and wave volume, not the shifted lines.
+
 VIXFix and VIX values are clipped to their bands. Weis is divided, offset into its band, and then clipped. Auto Fit (the default) sets that divisor from the 90th percentile of wave volume over the lookback so most columns stay inside 100 to 200. Turn Auto Fit off to use a fixed Display Divisor, which keeps relative column sizes stable until a column reaches a boundary.
 
 ## Inputs

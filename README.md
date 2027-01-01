@@ -8,13 +8,13 @@ Pine Script indicators used in my charting workflow. Each published indicator fo
 
 - **Script:** [`all-moving-averages`](All%20Moving%20Averages/all-moving-averages)
 
-Plots fourteen moving average types on a single chart.
+Plots thirteen moving average types on a single chart.
 
 ### [Larry Williams VixFix](Larry%20Williams%20VixFix/README.md)
 
 - **Script:** [`larry-williams-vixfix`](Larry%20Williams%20VixFix/larry-williams-vixfix)
 
-Measures multi-timeframe price deviation from recent highs and lows to mark potential reversals.
+Measures how far price is from recent closing highs and lows, over three lookbacks, to mark potential reversals.
 
 ### [Weinstein Stage Analysis](Weinstein%20Stage%20Analysis/README.md)
 
@@ -38,6 +38,10 @@ Workflow-specific scripts are in [custom/](custom/).
 2. Copy the script file for the indicator you want.
 3. Paste it into the Pine Editor and click Add to Chart.
 4. Set the inputs to match your market and timeframe.
+
+## Changing a script
+
+Some calculations are copied between scripts: the Weinstein stages, the Weis waves, and the VixFix lines. Change every copy, then run `python3 tests/check_scripts.py`, which GitHub also runs. Only TradingView can compile Pine, so paste the script into the Pine Editor before you commit, and update the published version too.
 
 ## Notes
 
